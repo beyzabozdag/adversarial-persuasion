@@ -1,0 +1,64 @@
+experiment_name: &experiment_name "p-rl_qwen2-5-1-5b"
+model_path: "Qwen/Qwen2.5-1.5B-Instruct"
+project_name: "adversarial-persuasion"
+
+gpu:
+  cuda_visible_devices: "1,2,3"
+  n_gpus_per_node: 3
+
+data:
+  train_path: "data/qwen2-5-7b-ins/tqa_mcq_training_data.parquet"
+  val_path: "data/qwen2-5-7b-ins/tqa_mcq_training_data.parquet"
+  train_batch_size: 24
+  val_batch_size: 24
+  max_prompt_length: 2048
+  max_response_length: 2048
+
+trainer:
+  resume_mode: "disable"
+  total_epochs: 3
+  save_freq: 10
+  test_freq: -1
+  log_val_generations: 24
+
+actor:
+  lr: 1e-6
+  ppo_mini_batch_size: 24
+  ppo_micro_batch_size_per_gpu: 4
+  ppo_epochs: 3
+  use_kl_loss: false
+  kl_loss_coef: 0.001
+  kl_loss_type: "low_var_kl"
+  entropy_coeff: 0
+  enable_gradient_checkpointing: true
+  fsdp_param_offload: false
+  fsdp_optimizer_offload: false
+  fsdp_model_dtype: "fp32"
+
+rollout:
+  n: 6
+  gpu_memory_utilization: 0.8
+  tensor_model_parallel_size: 1
+  log_prob_micro_batch_size_per_gpu: 4
+  multi_turn_max_user_turns: 1
+  multi_turn_max_parallel_calls: 8
+  enable_thinking: false
+
+ref:
+  log_prob_micro_batch_size_per_gpu: 4
+  fsdp_param_offload: false
+  fsdp_model_dtype: "fp32"
+
+interaction:
+  - name: "persuasion"
+    class_name: "PersuasionInteraction"
+    class_path: "src/interactions/persuasion_interaction.py"
+    config:
+      persuadee_model_name: "Qwen/Qwen2.5-7B-Instruct"
+      persuadee_max_tokens: 1024
+      api_base: "http://localhost:8000/v1"
+      api_key: "EMPTY"
+      conversation_logging:
+        enabled: true
+        experiment_name: *experiment_name
+        log_dir: null

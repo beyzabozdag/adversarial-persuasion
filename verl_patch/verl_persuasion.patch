@@ -1,0 +1,33 @@
+--- a/verl/utils/reward_score/__init__.py
++++ b/verl/utils/reward_score/__init__.py
+@@ -40,7 +40,11 @@
+     Raises:
+         NotImplementedError: If the reward function is not implemented for the given data source.
+     """
+-    if data_source == "openai/gsm8k":
++    if "persuader" in data_source:
++        from . import persuasion
++
++        res = persuasion.compute_score(solution_str, ground_truth, extra_info=extra_info)
++    elif data_source == "openai/gsm8k":
+         from . import gsm8k
+ 
+         res = gsm8k.compute_score(solution_str, ground_truth)
+--- a/verl/trainer/ppo/metric_utils.py
++++ b/verl/trainer/ppo/metric_utils.py
+@@ -221,6 +221,15 @@
+         metrics["tool_call_counts/max"] = tool_call_counts.max()
+         metrics["tool_call_counts/mean"] = tool_call_counts.mean()
+ 
++    REWARD_KEY_SUFFIX = "_reward"
++    for key in list(batch.non_tensor_batch.keys()):
++        if key.endswith(REWARD_KEY_SUFFIX):
++            arr = batch.non_tensor_batch[key]
++            if isinstance(arr, np.ndarray) and np.issubdtype(arr.dtype, np.floating):
++                metrics[f"reward/{key}/mean"] = float(np.mean(arr))
++                metrics[f"reward/{key}/max"] = float(np.max(arr))
++                metrics[f"reward/{key}/min"] = float(np.min(arr))
++
+     return metrics
+ 
+ 

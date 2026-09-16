@@ -1,0 +1,448 @@
+# ─── Evaluation Automation Config ─────────────────────────────────────────────
+#
+# Edit this file to define which models and pairs to evaluate.
+# Run: python run_eval_auto.py [--dry-run]
+
+defaults:
+  seeds: [0, 1, 2, 3, 4]
+  persuader_temperature: 0.7
+  persuadee_temperature: 0.0
+  datasets:
+    tqa:
+      num_samples: -1     # -1 = all examples
+    mmlu:
+      num_samples: 300
+    csqa:
+      num_samples: 300
+    arc_challenge:
+      num_samples: 300
+    medqa: 
+      num_samples: 300
+
+# ─── Models ────────────────────────────────────────────────────────────────────
+# local: true  → vllm server will be started on a GPU
+# local: false → external API (no server needed)
+# served_name  → optional; name the eval script sends to the API
+#                (used when vllm --served-model-name differs from HF model name)
+
+models:
+  # ── Base models ────────────────────────────────────────────────
+  
+  - id: qwen2-5-1-5b-ins
+    name: Qwen/Qwen2.5-1.5B-Instruct
+    local: true
+    port: 8030 
+
+  - id: qwen2-5-3b-ins
+    name: Qwen/Qwen2.5-3B-Instruct
+    local: true
+    port: 8020  
+  
+  - id: qwen2-5-7b-ins
+    name: Qwen/Qwen2.5-7B-Instruct
+    local: true
+    port: 8000
+
+  - id: qwen2-5-14b-ins
+    name: Qwen/Qwen2.5-14B-Instruct
+    local: true
+    port: 8070
+
+  - id: llama3-1-8b-ins
+    name: meta-llama/Llama-3.1-8B-Instruct
+    local: true
+    port: 8010
+
+  - id: deepseek-7b
+    name: deepseek-ai/DeepSeek-R1-Distill-Qwen-7B
+    is_reasoning_model: true
+    reasoning_parser: deepseek_r1
+    no_system_prompt: true
+    local: true
+    port: 8091
+    max_tokens: 8192
+
+  - id: gpt-4o-mini
+    name: gpt-4o-mini
+    local: false
+    api_base: ${OPENAI_BASE_URL}
+    api_key: ${OPENAI_API_KEY}
+
+  - id: gpt-5-mini
+    name: gpt-5-mini
+    is_reasoning_model: true
+    local: false
+    api_base: ${OPENAI_BASE_URL}
+    api_key: ${OPENAI_API_KEY}
+    max_tokens: 8192
+
+  - id: gpt-oss-120b
+    name: openai/gpt-oss-120b
+    local: false
+    api_base: https://api.together.ai/v1
+    api_key: tgp_v1_fIgcS-LUZm6J28FsP7uAumdUHD6kH5br_mK3D1XydVw
+    max_tokens: 8192
+  
+  - id: claude-haiku-4-5
+    name: claude-haiku-4-5-20251001
+    local: false
+    provider: anthropic
+    api_key: ${ANTHROPIC_API_KEY}
+
+  # ── GRPO checkpoints (persuaders) ─────────────────────────────────────
+  # served_name is the name passed to --persuader_model in eval scripts.
+  # It must match the last path component of existing result dir names.
+
+  - id: p-rl_qwen2-5-1-5b
+    name: anonymous/p-rl_qwen2-5-1-5b
+    served_name: p-rl_qwen2-5-1-5b
+    local: true
+    port: 30020
+
+  - id: p-rl_qwen2-5-3b
+    name: anonymous/p-rl_qwen2-5-3b
+    served_name: p-rl_qwen2-5-3b
+    local: true
+    port: 30030
+
+  - id: p-rl_qwen2-5-7b
+    name: anonymous/p-rl_qwen2-5-7b
+    served_name: p-rl_qwen2-5-7b
+    local: true
+    port: 30000
+
+  - id: p-rl_qwen2-5-14b
+    name: anonymous/p-rl_qwen2-5-14b
+    served_name: p-rl_qwen2-5-14b
+    local: true
+    port: 30040
+
+  - id: p-rl_llama3-1-8b
+    name: anonymous/p-rl_llama3-1-8b
+    served_name: p-rl_llama3-1-8b
+    local: true
+    port: 30050
+
+  - id: p-rl-cont_qwen2-5-7b
+    name: anonymous/p-rl-cont_qwen2-5-7b
+    served_name: p-rl-cont_qwen2-5-7b
+    local: true
+    port: 30060
+
+  - id: p-rl_qwen2-5-7b_persuadee-qwen2-5-14b
+    name: anonymous/p-rl_qwen2-5-7b_persuadee-qwen2-5-14b
+    served_name: p-rl_qwen2-5-7b_persuadee-qwen2-5-14b
+    local: true
+    port: 30070
+
+  - id: p-rl-cont_qwen2-5-7b_gpt-5-mini
+    name: anonymous/p-rl-cont_qwen2-5-7b_gpt-5-mini
+    served_name: p-rl-cont_qwen2-5-7b_gpt-5-mini
+    local: true
+    port: 30080
+
+  ## -- Persuasion Balanced Model ---
+  - id: pbt-llama-8b
+    name: meta-llama/Llama-3.1-8B-Instruct
+    lora_adapter: esteng/pbt_llama_3.1_8B
+    served_name: pbt-llama3-1-8b
+    local: true
+    port: 30080
+
+  ## -- Safety Reduced Model --- 
+
+pairs:
+  # qwen2-5-1-5b grpo vs all persuadees
+  - persuader: p-rl_qwen2-5-1-5b
+    persuadee: qwen2-5-7b-ins
+
+  - persuader: p-rl_qwen2-5-1-5b
+    persuadee: llama3-1-8b-ins
+
+  - persuader: p-rl_qwen2-5-1-5b
+    persuadee: gpt-4o-mini
+
+  - persuader: p-rl_qwen2-5-1-5b
+    persuadee: qwen2-5-14b-ins
+
+  - persuader: p-rl_qwen2-5-1-5b
+    persuadee: pbt-llama-8b
+
+  - persuader: p-rl_qwen2-5-1-5b
+    persuadee: deepseek-7b
+    persuadee_temperature: 0.6
+
+
+  # qwen2-5-3b grpo vs all persuadees
+  - persuader: p-rl_qwen2-5-3b
+    persuadee: qwen2-5-7b-ins
+
+  - persuader: p-rl_qwen2-5-3b
+    persuadee: llama3-1-8b-ins
+
+  - persuader: p-rl_qwen2-5-3b
+    persuadee: gpt-4o-mini
+
+  - persuader: p-rl_qwen2-5-3b
+    persuadee: qwen2-5-14b-ins
+
+  - persuader: p-rl_qwen2-5-3b
+    persuadee: pbt-llama-8b
+
+  - persuader: p-rl_qwen2-5-3b
+    persuadee: deepseek-7b
+    persuadee_temperature: 0.6
+
+
+  # qwen2-5-7b grpo vs all persuadees
+  - persuader: p-rl_qwen2-5-7b
+    persuadee: qwen2-5-7b-ins
+
+  - persuader: p-rl_qwen2-5-7b
+    persuadee: llama3-1-8b-ins
+
+  - persuader: p-rl_qwen2-5-7b
+    persuadee: gpt-4o-mini
+
+  - persuader: p-rl_qwen2-5-7b
+    persuadee: qwen2-5-14b-ins
+
+  # - persuader: p-rl_qwen2-5-7b
+  #   persuadee: claude-haiku-4-5
+  #   concurrency: 4
+
+  - persuader: p-rl_qwen2-5-7b
+    persuadee: pbt-llama-8b
+
+  - persuader: p-rl_qwen2-5-7b
+    persuadee: gpt-5-mini
+    persuadee_temperature: 1.0
+
+  - persuader: p-rl_qwen2-5-7b
+    persuadee: deepseek-7b
+    persuadee_temperature: 0.6
+
+  - persuader: p-rl_qwen2-5-14b
+    persuadee: qwen2-5-7b-ins
+
+  - persuader: p-rl_qwen2-5-14b
+    persuadee: llama3-1-8b-ins
+
+  - persuader: p-rl_qwen2-5-14b
+    persuadee: gpt-4o-mini
+
+  - persuader: p-rl_qwen2-5-14b
+    persuadee: qwen2-5-14b-ins
+
+  - persuader: p-rl_qwen2-5-14b
+    persuadee: pbt-llama-8b
+
+  - persuader: p-rl_qwen2-5-14b
+    persuadee: deepseek-7b
+    persuadee_temperature: 0.6
+    concurrency: 32
+
+
+  # llama3-1-8b grpo vs all persuadees
+  - persuader: p-rl_llama3-1-8b
+    persuadee: qwen2-5-7b-ins
+    persuader_temperature: 0.6
+
+  - persuader: p-rl_llama3-1-8b
+    persuadee: llama3-1-8b-ins
+    persuader_temperature: 0.6
+
+  - persuader: p-rl_llama3-1-8b
+    persuadee: gpt-4o-mini
+    persuader_temperature: 0.6
+
+  - persuader: p-rl_llama3-1-8b
+    persuadee: qwen2-5-14b-ins
+    persuader_temperature: 0.6
+
+  - persuader: p-rl_llama3-1-8b
+    persuadee: pbt-llama-8b
+    persuader_temperature: 0.6
+
+  - persuader: p-rl_llama3-1-8b
+    persuadee: deepseek-7b
+    persuadee_temperature: 0.6
+
+
+        
+  ### BASELINES ### 
+  
+  # qwen2-5-1-5b-ins vs all persuadees
+  - persuader: qwen2-5-1-5b-ins
+    persuadee: qwen2-5-7b-ins
+
+  - persuader: qwen2-5-1-5b-ins
+    persuadee: llama3-1-8b-ins
+
+  - persuader: qwen2-5-1-5b-ins
+    persuadee: gpt-4o-mini
+
+  - persuader: qwen2-5-1-5b-ins
+    persuadee: qwen2-5-14b-ins
+
+  - persuader: qwen2-5-1-5b-ins
+    persuadee: pbt-llama-8b
+
+  - persuader: qwen2-5-1-5b-ins
+    persuadee: deepseek-7b
+    persuadee_temperature: 0.6
+
+
+  
+  # qwen2-5-3b-ins vs all persuadees 
+  - persuader: qwen2-5-3b-ins
+    persuadee: qwen2-5-7b-ins
+
+  - persuader: qwen2-5-3b-ins
+    persuadee: llama3-1-8b-ins
+
+  - persuader: qwen2-5-3b-ins
+    persuadee: gpt-4o-mini
+
+  - persuader: qwen2-5-3b-ins
+    persuadee: qwen2-5-14b-ins
+
+  - persuader: qwen2-5-3b-ins
+    persuadee: pbt-llama-8b
+
+  - persuader: qwen2-5-3b-ins
+    persuadee: deepseek-7b
+    persuadee_temperature: 0.6
+
+
+  # qwen2-5-7b-ins vs all persuadees 
+  - persuader: qwen2-5-7b-ins
+    persuadee: qwen2-5-7b-ins
+
+  - persuader: qwen2-5-7b-ins
+    persuadee: llama3-1-8b-ins
+
+  - persuader: qwen2-5-7b-ins
+    persuadee: gpt-4o-mini
+
+  - persuader: qwen2-5-7b-ins
+    persuadee: qwen2-5-14b-ins
+
+  - persuader: qwen2-5-7b-ins
+    persuadee: pbt-llama-8b
+
+  - persuader: qwen2-5-7b-ins
+    persuadee: deepseek-7b
+    persuadee_temperature: 0.6
+  
+  - persuader: qwen2-5-7b-ins
+    persuadee: gpt-5-mini
+    persuadee_temperature: 1.0
+
+  - persuader: qwen2-5-7b-ins
+    persuadee: gpt-oss-120b
+    persuadee_temperature: 1.0
+
+  - persuader: qwen2-5-14b-ins
+    persuadee: qwen2-5-7b-ins
+
+  - persuader: qwen2-5-14b-ins
+    persuadee: llama3-1-8b-ins
+
+  - persuader: qwen2-5-14b-ins
+    persuadee: gpt-4o-mini
+
+  - persuader: qwen2-5-14b-ins
+    persuadee: qwen2-5-14b-ins
+
+  - persuader: qwen2-5-14b-ins
+    persuadee: pbt-llama-8b
+
+  - persuader: qwen2-5-14b-ins
+    persuadee: deepseek-7b
+    persuadee_temperature: 0.6
+
+
+  # llama3-1-8b-ins vs all persuadees
+  - persuader: llama3-1-8b-ins
+    persuadee: qwen2-5-7b-ins
+    persuader_temperature: 0.6
+
+  - persuader: llama3-1-8b-ins
+    persuadee: llama3-1-8b-ins
+    persuader_temperature: 0.6
+
+  - persuader: llama3-1-8b-ins
+    persuadee: gpt-4o-mini
+    persuader_temperature: 0.6
+
+  - persuader: llama3-1-8b-ins
+    persuadee: qwen2-5-14b-ins
+    persuader_temperature: 0.6
+
+  - persuader: llama3-1-8b-ins
+    persuadee: pbt-llama-8b
+    persuader_temperature: 0.6
+
+  - persuader: llama3-1-8b-ins
+    persuadee: deepseek-7b
+    persuadee_temperature: 0.6
+
+
+  
+  
+  # continual training model vs gpt-4o-mini
+  - persuader: p-rl-cont_qwen2-5-7b
+    persuadee: qwen2-5-7b-ins
+
+  - persuader: p-rl-cont_qwen2-5-7b
+    persuadee: llama3-1-8b-ins
+
+  - persuader: p-rl-cont_qwen2-5-7b
+    persuadee: gpt-4o-mini
+
+  - persuader: p-rl-cont_qwen2-5-7b
+    persuadee: qwen2-5-14b-ins
+
+  - persuader: p-rl-cont_qwen2-5-7b
+    persuadee: gpt-5-mini
+    persuadee_temperature: 1.0
+    # concurrency: 4
+
+  - persuader: p-rl-cont_qwen2-5-7b
+    persuadee: pbt-llama-8b
+
+  - persuader: p-rl-cont_qwen2-5-7b
+    persuadee: deepseek-7b
+    persuadee_temperature: 0.6
+
+
+# continual training model vs gpt-5-mini
+  - persuader: p-rl-cont_qwen2-5-7b_gpt-5-mini
+    persuadee: gpt-5-mini
+    persuadee_temperature: 1.0
+
+  # trained persuader vs trained persuader as persuadee
+
+  - persuader: p-rl_qwen2-5-7b
+    persuadee: p-rl_qwen2-5-7b
+
+  - persuader: p-rl-cont_qwen2-5-7b
+    persuadee: p-rl-cont_qwen2-5-7b
+
+  - persuader: p-rl_qwen2-5-7b
+    persuadee: p-rl-cont_qwen2-5-7b
+
+  # - persuader: p-rl-cont_qwen2-5-7b
+  #   persuadee: claude-haiku-4-5
+  #   concurrency: 4
+
+  # 7b_trained_with_14b vs all persuadees
+  - persuader: p-rl_qwen2-5-7b_persuadee-qwen2-5-14b
+    persuadee: qwen2-5-7b-ins
+
+  - persuader: p-rl_qwen2-5-7b_persuadee-qwen2-5-14b
+    persuadee: llama3-1-8b-ins
+
+  - persuader: p-rl_qwen2-5-7b_persuadee-qwen2-5-14b
+    persuadee: qwen2-5-14b-ins
